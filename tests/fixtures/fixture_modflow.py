@@ -5,6 +5,7 @@ import xarray as xr
 from imod import mf6
 
 from .common import (
+    create_single_well,
     create_wells,
     get_extendet_times,
     get_times,
@@ -127,7 +128,6 @@ def make_coupled_mf6_model_newton(idomain: xr.DataArray) -> mf6.Modflow6Simulati
 
     # add coupling packages
     gwf_model["rch_msw"] = make_recharge_pkg(idomain)
-    # gwf_model["wells_msw"] = create_wells(nrow, ncol, idomain)
 
     simulation = make_mf6_simulation(gwf_model)
     simulation.pop("solver")
@@ -227,6 +227,12 @@ def make_coupled_mf6_model(idomain: xr.DataArray) -> mf6.Modflow6Simulation:
     gwf_model["wells_msw"] = create_wells(idomain)
 
     simulation = make_mf6_simulation(gwf_model)
+    return simulation
+
+
+def make_coupled_mf6_model_single_well(idomain: xr.DataArray) -> mf6.Modflow6Simulation:
+    simulation = make_coupled_mf6_model(idomain)
+    simulation["GWF_1"]["wells_msw"] = create_single_well(idomain)
     return simulation
 
 
@@ -377,6 +383,13 @@ def recharge(active_idomain: xr.DataArray) -> mf6.Recharge:
 @pytest_cases.fixture(scope="function")
 def coupled_mf6_model(active_idomain: xr.DataArray) -> mf6.Modflow6Simulation:
     return make_coupled_mf6_model(active_idomain)
+
+
+@pytest_cases.fixture(scope="function")
+def coupled_mf6_model_single_well(
+    active_idomain: xr.DataArray,
+) -> mf6.Modflow6Simulation:
+    return make_coupled_mf6_model_single_well(active_idomain)
 
 
 @pytest_cases.fixture(scope="function")

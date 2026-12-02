@@ -1,10 +1,12 @@
 import pytest
+import pytest_cases
 from imod.mf6 import Modflow6Simulation
 from imod.msw import CouplerMapping, MetaSwapModel
 from imod.msw.fixed_format import VariableMetaData
 from primod import MetaMod, MetaModDriverCoupling
 
 
+@pytest_cases.case(tags=["sprinkling", "sprinkling_grid"])
 def case_sprinkling(
     coupled_mf6_model: Modflow6Simulation,
     prepared_msw_model: MetaSwapModel,
@@ -35,6 +37,7 @@ def case_no_sprinkling(
     )
 
 
+@pytest_cases.case(tags=["sprinkling", "sprinkling_grid"])
 def case_storage_coefficient(
     coupled_mf6_model_storage_coefficient: Modflow6Simulation,
     prepared_msw_model: MetaSwapModel,
@@ -65,6 +68,7 @@ def case_storage_coefficient_no_sprinkling(
     )
 
 
+@pytest_cases.case(tags=["sprinkling", "sprinkling_grid"])
 def case_inactive_cell(
     coupled_mf6_model_inactive: Modflow6Simulation,
     prepared_msw_model_inactive: MetaSwapModel,
@@ -75,6 +79,25 @@ def case_inactive_cell(
     return MetaMod(
         prepared_msw_model_inactive,
         coupled_mf6_model_inactive,
+        coupling_list=[driver_coupling],
+    )
+
+
+@pytest_cases.case(tags=["sprinkling", "sprinkling_point"])
+def case_sprinkling_from_point(
+    coupled_mf6_model_single_well: Modflow6Simulation,
+    prepared_msw_model_sprinkling_points: MetaSwapModel,
+) -> MetaMod:
+    """
+    Case for sprinkling from a point source. All svats are connected to one
+    single well.
+    """
+    driver_coupling = MetaModDriverCoupling(
+        mf6_model="GWF_1", mf6_recharge_package="rch_msw", mf6_wel_package="wells_msw"
+    )
+    return MetaMod(
+        prepared_msw_model_sprinkling_points,
+        coupled_mf6_model_single_well,
         coupling_list=[driver_coupling],
     )
 

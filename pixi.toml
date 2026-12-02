@@ -18,12 +18,12 @@ loguru = "*"
 numpy = ">=2.0"
 pydantic = ">=2.11.0"
 python = ">=3.10"
+rasterio = "*"
 xarray = ">=2025.8.0"
 scipy = "*"
 tomli = "*"
 tomli-w = "*"
 xmipy = "*"
-imod = "=1.0.0.post1"
 ribasim = "=2026.1.1"
 
 [pypi-dependencies]
@@ -32,11 +32,12 @@ imod_coupler = { path = ".", editable = true }
 primod = { path = "pre-processing", editable = true }
 pyinstaller = "*" # Use pypi version instead of condforge due to issues with the AV
 ribasim = "==2026.1.1"
+imod={ git = "https://github.com/Deltares/imod-python.git"}
 
 [feature.common.tasks]
 # Fetch binaries
 fetch-ribasim = { cmd = "python scripts/download_ribasim.py 2026.1.1 ./.imod_collector/develop/ribasim", cwd="." }
-fetch-modflow = { cmd = "python scripts/download_modflow.py 6.7.0 ./.imod_collector/develop/modflow6", cwd="." }
+fetch-modflow = { cmd = "python scripts/download_modflow.py 6.8.1 ./.imod_collector/develop/modflow6", cwd="." }
 fetch-metaswap = "aws s3 cp s3://metaswap/releases/r2410 ./.imod_collector/develop/metaswap --recursive --no-sign-request --endpoint-url https://s3.deltares.nl --no-verify-ssl"
 fetch-metaswap-test-db = "aws s3 cp s3://metaswap/db/LHM2016_v01vrz ./.imod_collector/LHM2016_v01vrz --recursive --no-sign-request --endpoint-url https://s3.deltares.nl --no-verify-ssl"
 
@@ -107,6 +108,8 @@ update = "pixi update --json | pixi-diff-to-markdown > diff.md"
 dvc = "*"
 dvc-s3 = "*"
 rioxarray = "*"
+xugrid = "*"
+bottleneck = "*"  # Not automatically shipped with xarray anymore
 
 [feature.user-acceptance.tasks]
 pull_lhm_db = { cmd = "aws s3 cp s3://metaswap/db/LHM2018_v02vae_BOFEK2020.zip ./LHM2018_v02vae_BOFEK2020.zip --no-sign-request --endpoint-url https://s3.deltares.nl --no-verify-ssl", cwd = "tests/data/user_acceptance" }
