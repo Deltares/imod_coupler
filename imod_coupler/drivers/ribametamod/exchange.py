@@ -26,6 +26,18 @@ class ExchangeBalance:
     ) -> None:
         """
         This function computes the realised (negative) volumes
+        Demand is the signed volume projected to be transferred TO surface water
+        realised_volume is the signed realised transfer
+        realised is ALWAYS exceeds demand in value:
+           * water moving TO surface water is always fully realised, i.e demand and realised positive
+             realised == demand
+           * water abstracted FROM surface water can be limited, i.e demand and realised negative
+             but realised can be less negative than demand, but never more negative
+           * demand and realised have the same sign (demand*realised>=0)
+           * abs(realised)<abs(demand)
+        shortage is the amount projected, but not realised to abstract from surface water
+        but due to definition always negative in sign.
+
         """
         shortage = self.demand - realised_volume
         demand_negative = self.demand_negative
@@ -58,17 +70,18 @@ class ExchangeBalance:
         positive_demand_issue = np.logical_and(
             demand > 0.0, np.absolute(shortage) > eps
         )
+        negative_demand_issue = shortage < demand_negative - eps
+        ValueErrorStr = ""
         if np.any(positive_demand_issue):
             basin_details = ", ".join(
                 f"{index} (demand={demand[index]:g}, shortage={shortage[index]:g})"
                 for index in np.flatnonzero(positive_demand_issue)
             )
-            raise ValueError(
+            ValueErrorStr += (
                 "Invalid realised volumes: found shortage for positive demand; "
-                "basin indices (0-based): "
-                f"{basin_details}"
+                + "basin indices (0-based): "
+                + f"{basin_details}\n"
             )
-        negative_demand_issue = shortage < demand_negative - eps
         if np.any(negative_demand_issue):
             basin_details = ", ".join(
                 f"{index} (demand={demand[index]:g}, "
@@ -77,12 +90,14 @@ class ExchangeBalance:
                 f"realised volume={demand[index] - shortage[index]:g})"
                 for index in np.flatnonzero(negative_demand_issue)
             )
-            raise ValueError(
+            ValueErrorStr += (
                 "Invalid realised volumes: found shortage larger than negative "
-                "demand contributions; "
-                "basin indices (0-based): "
-                f"{basin_details}"
+                + "demand contributions; "
+                + "basin indices (0-based): "
+                + f"{basin_details}\n"
             )
+        if np.any(negative_demand_issue) or np.any(positive_demand_issue):
+            raise ValueError(ValueErrorStr)
 
     def _zeros_array(self) -> NDArray[np.float64]:
         return np.zeros(shape=self.shape, dtype=np.float64)
