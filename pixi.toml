@@ -2,10 +2,7 @@
 name = "imod_coupler"
 version = "0.1.0"
 channels = ["conda-forge"]
-platforms = ["win-64", "linux-64"]
-
-[system-requirements]
-linux = "4.4.0"
+platforms = ["win-64", {name = "lin-64", platform = "linux-64", linux = "4.4.0" }]
 
 [tasks]
 # Build

@@ -1,4 +1,6 @@
+import os
 import re
+import shutil
 import subprocess
 import sys
 import textwrap
@@ -35,6 +37,17 @@ from imod_coupler.logging.exchange_collector import ExchangeCollector
 from imod_coupler.utils import MemoryExchange
 
 decimal_tolerance = 8
+
+
+def dump_test(tmp_path_dev: Path, tmp_path_reg: Path):
+    tmp_path_out = Path(str(tmp_path_reg).replace("reference_output", "test_output"))
+    headfile_dev, cbcfile_dev, grbfile_dev, _ = mf6_output_files(tmp_path_dev)
+    headfile_out, cbcfile_out, grbfile_out, _ = mf6_output_files(tmp_path_out)
+    mf6_outdir = Path(os.path.dirname(headfile_out))
+    mf6_outdir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(headfile_dev, str(headfile_out))
+    shutil.copy(cbcfile_dev, str(cbcfile_out))
+    shutil.copy(grbfile_dev, str(grbfile_out))
 
 
 def mf6_output_files(path: Path) -> tuple[Path, Path, Path, Path]:
@@ -294,15 +307,16 @@ def test_metamod_regression(
     )
 
     run_coupler_function(tmp_path_dev / metamod_model._toml_name)
+    testname = re.sub(r"[\W]", "_", request.node.name)
+    tmp_path_reg = Path(__file__).parent.parent / "reference_output" / testname
 
     # Read Modflow 6 output dev
     headfile_dev, cbcfile_dev, grbfile_dev, _ = mf6_output_files(tmp_path_dev)
     heads_dev = open_hds(headfile_dev, grbfile_dev)
     budgets_dev = open_cbc(cbcfile_dev, grbfile_dev)
+    dump_test(tmp_path_dev, tmp_path_reg)
 
     # Read Modflow 6 output reg
-    testname = re.sub(r"[\W]", "_", request.node.name)
-    tmp_path_reg = Path(__file__).parent.parent / "reference_output" / testname
     headfile_reg, cbcfile_reg, grbfile_reg, _ = mf6_output_files(tmp_path_reg)
     heads_reg = open_hds(headfile_reg, grbfile_reg)
     budgets_reg = open_cbc(cbcfile_reg, grbfile_reg)
@@ -524,13 +538,20 @@ def add_continue_to_mfsim_nam(mfsim_path: Path) -> None:
     """
     content = mfsim_path.read_text()
     lines = content.splitlines(keepends=True)
+    normalized_lines = [line.strip().upper() for line in lines]
 
-    begin_idx = [line.strip().upper() for line in lines].index("BEGIN OPTIONS")
-    end_idx = [line.strip().upper() for line in lines].index("END OPTIONS", begin_idx)
-    block = [line.strip().upper() for line in lines[begin_idx + 1 : end_idx]]
+    if "BEGIN OPTIONS" in normalized_lines:
+        begin_idx = normalized_lines.index("BEGIN OPTIONS")
+        try:
+            end_idx = normalized_lines.index("END OPTIONS", begin_idx)
+        except ValueError:
+            end_idx = len(lines)
+        block = normalized_lines[begin_idx + 1 : end_idx]
 
-    if "CONTINUE" not in block:
-        lines.insert(begin_idx + 1, "  CONTINUE\n")
+        if "CONTINUE" not in block:
+            lines.insert(begin_idx + 1, "  CONTINUE\n")
+    else:
+        lines[0:0] = ["BEGIN OPTIONS\n", "  CONTINUE\n", "END OPTIONS\n"]
 
     mfsim_path.write_text("".join(lines))
 
