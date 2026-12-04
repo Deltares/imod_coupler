@@ -66,8 +66,7 @@ class MemoryExchangePositiveFractions(MemoryExchange):
         """Exchange Kernel a to Kernel b"""
         positive_ptr_a = np.maximum(self.ptr_a, 0)
         self.ptr_b[:] = (
-            self.mask[:] * self.ptr_b[:]
-            + self.mapping.dot(positive_ptr_a)[:] / delt
+            self.mask[:] * self.ptr_b[:] + self.mapping.dot(positive_ptr_a)[:] / delt
         )
 
 

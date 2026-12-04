@@ -640,9 +640,9 @@ def test_ribametamod_bucket_no_subgrid(
 
     seconds_per_day = 24 * 60 * 60
     for basin_index, basin_id in enumerate(results.basin_df["node_id"].unique()):
-        basin_df = results.basin_df[
-            results.basin_df["node_id"] == basin_id
-        ].set_index("time")
+        basin_df = results.basin_df[results.basin_df["node_id"] == basin_id].set_index(
+            "time"
+        )
         ribasim_volume = (
             basin_df["drainage"].resample("1D").sum()
             - basin_df["infiltration"].resample("1D").sum()
