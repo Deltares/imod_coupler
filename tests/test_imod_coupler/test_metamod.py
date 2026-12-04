@@ -161,17 +161,8 @@ def test_metaswap_dll_devel_present(modflow_dll_devel: Path) -> None:
     assert modflow_dll_devel.is_file()
 
 
-def test_metaswap_dll_regression_present(modflow_dll_regression: Path) -> None:
-    assert modflow_dll_regression.is_file()
-
-
 def test_modflow_dll_devel_present(modflow_dll_devel: Path) -> None:
     assert modflow_dll_devel.is_file()
-
-
-def test_modflow_dll_regression_present(modflow_dll_regression: Path) -> None:
-    assert modflow_dll_regression.is_file()
-
 
 @parametrize_with_cases("metamod_model", prefix="fail_write_")
 def test_metamod_write_failure(
@@ -283,20 +274,15 @@ def test_metamod_develop(
 def test_metamod_regression(
     metamod_model: MetaMod,
     tmp_path_dev: Path,
-    tmp_path_reg: Path,
     metaswap_dll_devel: Path,
     metaswap_dll_dep_dir_devel: Path,
     modflow_dll_devel: Path,
-    metaswap_dll_regression: Path,
-    metaswap_dll_dep_dir_regression: Path,
-    modflow_dll_regression: Path,
     run_coupler_function: Callable[[Path], None],
-    imod_coupler_exec_regression: Path,
     request: FixtureRequest,
 ) -> None:
     """
-    Regression test if coupled models run with the iMOD Coupler development and
-    regression version. Test if results are near equal.
+    Regression test comparing results for development metamod coupled
+    versus established reference results.
     """
 
     metamod_model.write(
