@@ -329,14 +329,13 @@ def assert_results(
                             riv_flux_exchange, riv_flux_output, atol=atol
                         )
             elif isinstance(item, RibaModPassiveDriverCoupling):
-                basin_mask = results.basin_df["node_id"] == n_basin
                 for package in item.mf6_packages:
-                    # river flux estimate from coupler logging
+                    # Passive-package demand exchange, indexed by basin.
                     riv_flux_estimate_exchange = (
                         results.exchange_budget[
-                            "exchange_demand_" + package + "_b"
+                            package + "_exchange_demand_b"
                         ].to_numpy()
-                    )[:, 0][basin_mask.ravel()]
+                    )[:, basin_index]
                     summed_riv_flux_estimate = sum_budgets(
                         riv_flux_estimate_exchange, summed_riv_flux_estimate
                     )
@@ -608,17 +607,53 @@ def test_ribametamod_bucket_no_subgrid(
     """
     Test if the bucket model runs without a subgrid in the Ribasim model
     """
-    ribametamod_model.write(
+    passive_packages = [
+        package
+        for item in ribametamod_model.coupling_list
+        if isinstance(item, RibaModPassiveDriverCoupling)
+        for package in item.mf6_packages
+    ]
+    results = write_run_read(
         tmp_path_dev,
-        modflow6_dll=modflow_dll_devel,
-        ribasim_dll=ribasim_dll_devel,
-        ribasim_dll_dependency=ribasim_dll_dep_dir_devel,
-        metaswap_dll=metaswap_dll_devel,
-        metaswap_dll_dependency=metaswap_dll_dep_dir_devel,
-        modflow6_write_kwargs={"binary": False},
+        ribametamod_model,
+        modflow_dll_devel,
+        ribasim_dll_devel,
+        ribasim_dll_dep_dir_devel,
+        metaswap_dll_devel,
+        metaswap_dll_dep_dir_devel,
+        run_coupler_function,
+        output_labels=[
+            *(f"{package}_exchange_demand_b" for package in passive_packages),
+            "exchange_demand_sw_ponding_b",
+        ],
     )
+    passive_exchange = np.zeros_like(
+        results.exchange_budget["exchange_demand_sw_ponding_b"].to_numpy()
+    )
+    for package in passive_packages:
+        package_exchange = results.exchange_budget[
+            f"{package}_exchange_demand_b"
+        ].to_numpy()
+        # Passive DRN packages only contribute drainage to surface water.
+        assert np.all(package_exchange >= -1.0e-8)
+        passive_exchange += package_exchange
 
-    run_coupler_function(tmp_path_dev / ribametamod_model._toml_name)
+    seconds_per_day = 24 * 60 * 60
+    for basin_index, basin_id in enumerate(results.basin_df["node_id"].unique()):
+        basin_df = results.basin_df[
+            results.basin_df["node_id"] == basin_id
+        ].set_index("time")
+        ribasim_volume = (
+            basin_df["drainage"].resample("1D").sum()
+            - basin_df["infiltration"].resample("1D").sum()
+        ).to_numpy() * seconds_per_day
+        expected_volume = (
+            results.exchange_budget["exchange_demand_sw_ponding_b"].to_numpy()[
+                :, basin_index
+            ]
+            + passive_exchange[:, basin_index]
+        )
+        np.testing.assert_allclose(ribasim_volume, expected_volume, atol=1.0)
 
 
 @pytest.mark.xdist_group(name="ribasim")
@@ -977,3 +1012,15 @@ def test_exchange_balance() -> None:
         ValueError, match="Invalid realised volumes: found shortage for positive demand"
     ):
         exchange.compute_realised(realised)
+
+
+def test_exchange_balance_ignores_uncoupled_realised_volume() -> None:
+    exchange = ExchangeBalance(shape=2, labels=["flux"])
+    exchange.demands["flux"][0] = 4.0
+    exchange.demands_negative["flux"][0] = -4.0
+    realised = np.array([4.0, 3.0])
+    coupled_mask = np.array([True, False])
+
+    exchange.compute_realised(realised, check_mask=coupled_mask)
+
+    assert np.array_equal(exchange.realised_fraction, np.array([1.0, 1.0]))
