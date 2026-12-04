@@ -227,6 +227,7 @@ class RibaMetaMod(Driver):
             )
         )
         for package_name, coupled_node in coupled_passive_nodes.items():
+            self.coupled_ribasim_basins[coupled_node["basin_index"]] = 1
             # q mf6 -> exchange balance
             self.couplings[package_name] = MemoryExchange(
                 ptr_a=self.mf6.packages[package_name].q_estimate,

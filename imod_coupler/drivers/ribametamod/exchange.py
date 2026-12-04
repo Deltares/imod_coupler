@@ -22,7 +22,10 @@ class ExchangeBalance:
         self._init_arrays()
 
     def compute_realised(
-        self, realised_volume: NDArray[np.float64], compute_volumes: bool = False
+        self,
+        realised_volume: NDArray[np.float64],
+        compute_volumes: bool = False,
+        check_mask: NDArray[np.bool_] | None = None,
     ) -> None:
         """
         This function computes the realised (negative) volumes
@@ -41,9 +44,7 @@ class ExchangeBalance:
         """
         shortage = self.demand - realised_volume
         demand_negative = self.demand_negative
-        self._check_valid_shortage(
-            shortage
-        )  # use a numpy isclose to set the max non-zero value
+        self._check_valid_shortage(shortage, check_mask)
         # deal with zero division
         self.realised_fraction[:] = np.where(
             demand_negative < 0.0, 1.0 - (shortage / demand_negative), 1.0
@@ -63,21 +64,31 @@ class ExchangeBalance:
             self.demands_negative[volume_label][:] = 0.0
             self.realised_negative[volume_label][:] = 0.0
 
-    def _check_valid_shortage(self, shortage: NDArray[np.float64]) -> None:
+    def _check_valid_shortage(
+        self,
+        shortage: NDArray[np.float64],
+        check_mask: NDArray[np.bool_] | None = None,
+    ) -> None:
         eps: float = 1.0e-04
         demand = self.demand
         demand_negative = self.demand_negative
+        if check_mask is None:
+            check_mask = np.ones_like(shortage, dtype=bool)
+        elif check_mask.shape != shortage.shape:
+            raise ValueError("check_mask must have the same shape as shortage")
         positive_demand_issue = np.logical_and(
-            demand > 0.0, np.absolute(shortage) > eps
+            check_mask, np.logical_and(demand > 0.0, np.absolute(shortage) > eps)
         )
-        negative_demand_issue = shortage < demand_negative - eps
-        ValueErrorStr = ""
+        negative_demand_issue = np.logical_and(
+            check_mask, shortage < demand_negative - eps
+        )
+        error_message = ""
         if np.any(positive_demand_issue):
             basin_details = ", ".join(
                 f"{index} (demand={demand[index]:g}, shortage={shortage[index]:g})"
                 for index in np.flatnonzero(positive_demand_issue)
             )
-            ValueErrorStr += (
+            error_message += (
                 "Invalid realised volumes: found shortage for positive demand; "
                 + "basin indices (0-based): "
                 + f"{basin_details}\n"
@@ -90,14 +101,14 @@ class ExchangeBalance:
                 f"realised volume={demand[index] - shortage[index]:g})"
                 for index in np.flatnonzero(negative_demand_issue)
             )
-            ValueErrorStr += (
+            error_message += (
                 "Invalid realised volumes: found shortage larger than negative "
                 + "demand contributions; "
                 + "basin indices (0-based): "
                 + f"{basin_details}\n"
             )
         if np.any(negative_demand_issue) or np.any(positive_demand_issue):
-            raise ValueError(ValueErrorStr)
+            raise ValueError(error_message)
 
     def _zeros_array(self) -> NDArray[np.float64]:
         return np.zeros(shape=self.shape, dtype=np.float64)
@@ -219,7 +230,7 @@ class CoupledExchangeBalance(ExchangeBalance):
     ) -> None:
         if not self.mf6_active_packages:
             return  # no active coupling
-        super().compute_realised(realised_volume)
+        super().compute_realised(realised_volume, check_mask=self.coupled_basins)
         for api_key in self.mf6_api_packages:
             # correction only applies to MF6 cells which negatively contribute to the Ribasim volumes
             # correction as extraction from MF6 model.
