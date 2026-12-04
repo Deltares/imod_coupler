@@ -234,11 +234,10 @@ class RibaMetaMod(Driver):
                 ptr_b=self.exchange_balance.demands[package_name],
                 ptr_a_index=coupled_node["bound_index"],
                 ptr_b_index=coupled_node["basin_index"],
+                # Reverse MF6's sign: a negative DRN flux is positive drainage
+                # from the surface-water perspective.
                 ptr_b_conversion=np.full_like(
-                    self.exchange_balance.demands[package_name],
-                    -1.0,
-                    # reverse sign convention mf6
-                    # a negative DRN flux in MODFLOW6 --> positive drainage in Ribasim
+                    self.exchange_balance.demands[package_name], -1.0
                 ),
                 exchange_logger=self.exchange_logger,
                 label=package_name + "_exchange_demand",

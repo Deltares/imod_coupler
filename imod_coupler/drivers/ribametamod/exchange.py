@@ -31,15 +31,15 @@ class ExchangeBalance:
         This function computes the realised (negative) volumes
         Demand is the signed volume projected to be transferred TO surface water
         realised_volume is the signed realised transfer
-        realised is ALWAYS exceeds demand in value:
-           * water moving TO surface water is always fully realised, i.e demand and realised positive
-             realised == demand
-           * water abstracted FROM surface water can be limited, i.e demand and realised negative
-             but realised can be less negative than demand, but never more negative
-           * demand and realised have the same sign (demand*realised>=0)
-           * abs(realised)<abs(demand)
-        shortage is the amount projected, but not realised to abstract from surface water
-        but due to definition always negative in sign.
+                realised is greater than or equal to demand in signed value:
+                     * water moving TO surface water is always fully realised, i.e. demand and realised are positive
+                         and realised == demand
+                     * water abstracted FROM surface water can be limited, i.e. demand and realised are negative,
+                         but realised can be less negative than demand, never more negative
+                     * demand and realised have the same sign (demand * realised >= 0)
+                     * abs(realised) <= abs(demand)
+                shortage is the projected amount not realised when abstracting from surface water;
+                by definition it is non-positive.
 
         """
         shortage = self.demand - realised_volume
