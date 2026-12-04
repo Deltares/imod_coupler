@@ -164,6 +164,7 @@ def test_metaswap_dll_devel_present(modflow_dll_devel: Path) -> None:
 def test_modflow_dll_devel_present(modflow_dll_devel: Path) -> None:
     assert modflow_dll_devel.is_file()
 
+
 @parametrize_with_cases("metamod_model", prefix="fail_write_")
 def test_metamod_write_failure(
     tmp_path_dev: Path,
