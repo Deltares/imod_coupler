@@ -15,7 +15,7 @@ import jetbrains.buildServer.configs.kotlin.buildSteps.script
 
 object TestPrimodWin64 : BuildType({
     name = "Test Primod Win64"
-    description = "Win64 Regression testbench for MODFLOW6/MetaSWAP coupler preprocessing"
+    description = "Win64 testbench for MODFLOW6/MetaSWAP coupler preprocessing"
 
     templates(GitHubIntegrationTemplate)
 
