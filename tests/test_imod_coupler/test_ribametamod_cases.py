@@ -107,7 +107,6 @@ def add_water_users(ribasim_model: ribasim.Model) -> ribasim.Model:
             user_demand.Static(  # type: ignore
                 demand=[1.0],
                 return_factor=[0.0],
-                min_level=[-999.0],
                 demand_priority=[2],
             ),
         ],
@@ -118,7 +117,6 @@ def add_water_users(ribasim_model: ribasim.Model) -> ribasim.Model:
             user_demand.Static(  # type: ignore
                 demand=[0.00001, 0.00002],
                 return_factor=[0.0, 0.0],
-                min_level=[-999.0, -999.0],
                 demand_priority=[4, 8],
             ),
         ],
@@ -130,7 +128,6 @@ def add_water_users(ribasim_model: ribasim.Model) -> ribasim.Model:
             user_demand.Static(  # type: ignore
                 demand=[1.0],
                 return_factor=[0.0],
-                min_level=[-999.0],
                 demand_priority=[3],
             ),
         ],
