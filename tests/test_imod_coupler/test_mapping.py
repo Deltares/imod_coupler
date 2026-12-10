@@ -5,6 +5,8 @@ from numpy.testing import assert_almost_equal, assert_array_equal
 from primod.mapping.rch_svat_mapping import RechargeSvatMapping
 from pytest_cases import parametrize_with_cases
 
+from imod_coupler.drivers.ribametamod.utils import MemoryExchangePositiveFractions
+from imod_coupler.logging.exchange_collector import ExchangeCollector
 from imod_coupler.utils import create_mapping
 
 
@@ -31,6 +33,28 @@ def test_create_mapping(
 
     assert_almost_equal(map_out.toarray(), expected_map_dense)
     assert_array_equal(mask, expected_mask)
+
+
+def test_positive_fractions_exchange_does_not_mutate_source() -> None:
+    source = np.array([-2.0, 3.0])
+    source_before = source.copy()
+    target = np.zeros(2)
+    indices = np.array([0, 1], dtype=np.int32)
+    coupling = MemoryExchangePositiveFractions(
+        ptr_a=source,
+        ptr_b=target,
+        ptr_a_index=indices,
+        ptr_b_index=indices,
+        exchange_logger=ExchangeCollector(),
+        label="positive_fractions",
+        ptr_a_conversion=np.full(2, -1.0),
+        exchange_operator="sum",
+    )
+
+    coupling.exchange()
+
+    assert_array_equal(source, source_before)
+    assert_array_equal(target, np.array([0.0, -3.0]))
 
 
 @parametrize_with_cases("recharge", prefix="rch", has_tag="succeed")
