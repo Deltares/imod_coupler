@@ -64,9 +64,9 @@ class MemoryExchangePositiveFractions(MemoryExchange):
 
     def exchange(self, delt: float = 1.0) -> None:
         """Exchange Kernel a to Kernel b"""
-        self.ptr_a[:] = np.where(self.ptr_a > 0, self.ptr_a, 0)[:]
+        positive_ptr_a = np.maximum(self.ptr_a, 0)
         self.ptr_b[:] = (
-            self.mask[:] * self.ptr_b[:] + self.mapping.dot(self.ptr_a)[:] / delt
+            self.mask[:] * self.ptr_b[:] + self.mapping.dot(positive_ptr_a)[:] / delt
         )
 
 
