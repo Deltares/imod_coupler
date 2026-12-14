@@ -15,16 +15,13 @@ import jetbrains.buildServer.configs.kotlin.buildSteps.script
 
 object TestPrimodWin64 : BuildType({
     name = "Test Primod Win64"
-    description = "Win64 Regression testbench for MODFLOW6/MetaSWAP coupler"
+    description = "Win64 Regression testbench for MODFLOW6/MetaSWAP coupler preprocessing"
 
     templates(GitHubIntegrationTemplate)
 
     publishArtifacts = PublishMode.ALWAYS
 
     params {
-        param("reverse.dep.iMOD6_Coupler_Coupler_Regression_Binaries.COUPLER_Version", "v2024.4.0")
-        param("reverse.dep.iMOD6_Coupler_Coupler_Regression_Binaries.COUPLER_Platform", "windows")
-
         param("pixi-environment", "py312")
         param("conda_env_path", "%system.teamcity.build.checkoutDir%/imod_coupler_testbench_env")
 

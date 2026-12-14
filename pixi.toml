@@ -4,9 +4,6 @@ version = "0.1.0"
 channels = ["conda-forge"]
 platforms = ["win-64", "linux-64"]
 
-[system-requirements]
-linux = "4.4.0"
-
 [tasks]
 # Build
 build-imod-coupler = "rm -rf dist && pyinstaller --onefile imod_coupler/__main__.py --name imodc"

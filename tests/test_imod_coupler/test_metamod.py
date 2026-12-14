@@ -1,4 +1,8 @@
+import os
+import re
+import shutil
 import subprocess
+import sys
 import textwrap
 from collections.abc import Callable
 from pathlib import Path
@@ -16,6 +20,7 @@ from imod.mf6 import open_cbc, open_hds
 from imod.msw.fixed_format import VariableMetaData, format_fixed_width
 from numpy.testing import assert_array_almost_equal
 from primod.metamod import MetaMod
+from pytest import FixtureRequest
 from pytest_cases import parametrize_with_cases
 from test_utilities import numeric_csvfiles_equal
 
@@ -32,6 +37,17 @@ from imod_coupler.logging.exchange_collector import ExchangeCollector
 from imod_coupler.utils import MemoryExchange
 
 decimal_tolerance = 8
+
+
+def dump_test(tmp_path_dev: Path, tmp_path_reg: Path):
+    tmp_path_out = Path(str(tmp_path_reg).replace("reference_output", "test_output"))
+    headfile_dev, cbcfile_dev, grbfile_dev, _ = mf6_output_files(tmp_path_dev)
+    headfile_out, cbcfile_out, grbfile_out, _ = mf6_output_files(tmp_path_out)
+    mf6_outdir = Path(os.path.dirname(headfile_out))
+    mf6_outdir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(headfile_dev, str(headfile_out))
+    shutil.copy(cbcfile_dev, str(cbcfile_out))
+    shutil.copy(grbfile_dev, str(grbfile_out))
 
 
 def mf6_output_files(path: Path) -> tuple[Path, Path, Path, Path]:
@@ -145,16 +161,8 @@ def test_metaswap_dll_devel_present(modflow_dll_devel: Path) -> None:
     assert modflow_dll_devel.is_file()
 
 
-def test_metaswap_dll_regression_present(modflow_dll_regression: Path) -> None:
-    assert modflow_dll_regression.is_file()
-
-
 def test_modflow_dll_devel_present(modflow_dll_devel: Path) -> None:
     assert modflow_dll_devel.is_file()
-
-
-def test_modflow_dll_regression_present(modflow_dll_regression: Path) -> None:
-    assert modflow_dll_regression.is_file()
 
 
 @parametrize_with_cases("metamod_model", prefix="fail_write_")
@@ -267,19 +275,15 @@ def test_metamod_develop(
 def test_metamod_regression(
     metamod_model: MetaMod,
     tmp_path_dev: Path,
-    tmp_path_reg: Path,
     metaswap_dll_devel: Path,
     metaswap_dll_dep_dir_devel: Path,
     modflow_dll_devel: Path,
-    metaswap_dll_regression: Path,
-    metaswap_dll_dep_dir_regression: Path,
-    modflow_dll_regression: Path,
     run_coupler_function: Callable[[Path], None],
-    imod_coupler_exec_regression: Path,
+    request: FixtureRequest,
 ) -> None:
     """
-    Regression test if coupled models run with the iMOD Coupler development and
-    regression version. Test if results are near equal.
+    Regression test comparing results for development metamod coupled
+    versus established reference results.
     """
 
     metamod_model.write(
@@ -290,52 +294,46 @@ def test_metamod_regression(
     )
 
     run_coupler_function(tmp_path_dev / metamod_model._toml_name)
+    testname = re.sub(r"[\W]", "_", request.node.name)
+    tmp_path_reg = Path(__file__).parent.parent / "reference_output" / testname
 
-    # Read Modflow 6 output
+    # Read Modflow 6 output dev
     headfile_dev, cbcfile_dev, grbfile_dev, _ = mf6_output_files(tmp_path_dev)
-
-    # Regression testing temporarilily disable to be able to merge this branch
-    # With imod_coupler issue #430 this situation is to be resolved
-    """
     heads_dev = open_hds(headfile_dev, grbfile_dev)
     budgets_dev = open_cbc(cbcfile_dev, grbfile_dev)
+    dump_test(tmp_path_dev, tmp_path_reg)
 
-    # Write model again, but now with paths to regression dll
-    metamod_model.write(
-        tmp_path_reg,
-        modflow6_dll=modflow_dll_regression,
-        metaswap_dll=metaswap_dll_regression,
-        metaswap_dll_dependency=metaswap_dll_dep_dir_regression,
-    )
-
-    subprocess.run(
-        [imod_coupler_exec_regression, tmp_path_reg / metamod_model._toml_name],
-        check=True,
-        capture_output=True,
-    )
-
-    # Read Modflow 6 output
+    # Read Modflow 6 output reg
     headfile_reg, cbcfile_reg, grbfile_reg, _ = mf6_output_files(tmp_path_reg)
-
     heads_reg = open_hds(headfile_reg, grbfile_reg)
     budgets_reg = open_cbc(cbcfile_reg, grbfile_reg)
 
-    assert_array_almost_equal(
-        heads_dev.compute(), heads_reg.compute(), decimal=decimal_tolerance
-    )
+    try:
+        assert_array_almost_equal(
+            heads_dev.compute(), heads_reg.compute(), decimal=decimal_tolerance
+        )
+    except AssertionError:
+        sys.stderr.write(
+            'Heads comparison failed. Check the output files in "tests/reference_output" for details.\n'
+        )
+        raise
 
     assert budgets_dev.keys() == budgets_reg.keys()
 
     for varname in budgets_dev.keys():
-        assert_array_almost_equal(
-            budgets_dev[varname].compute(),
-            budgets_reg[varname].compute(),
-            decimal=decimal_tolerance,
-        )
-    """
+        try:
+            assert_array_almost_equal(
+                budgets_dev[varname].compute(),
+                budgets_reg[varname].compute(),
+                decimal=decimal_tolerance,
+            )
+        except AssertionError:
+            sys.stderr.write(
+                f'Budget comparison failed for variable "{varname}". Check the output files in "tests/reference_output" for details.\n'
+            )
+            raise
 
 
-@pytest.mark.xfail(reason="MetaSWAP issues")
 @parametrize_with_cases("metamod_model", glob="storage_coefficient_no_sprinkling")
 def test_metamod_regression_balance_output(
     metamod_model: MetaMod,
@@ -385,7 +383,7 @@ def test_metamod_regression_balance_output(
     assert numeric_csvfiles_equal(
         mf6_balance_output_file,
         reference_result_folder
-        / "test_metamod_regression_no_sprinkling"
+        / "test_metamod_regression_no_sprinkling_"
         / "waterbalance_output.csv",
         ";",
         mf6_tolerance_balance,
@@ -394,7 +392,7 @@ def test_metamod_regression_balance_output(
     assert numeric_csvfiles_equal(
         msw_balance_results,
         reference_result_folder
-        / "test_metamod_regression_no_sprinkling"
+        / "test_metamod_regression_no_sprinkling_"
         / "tot_svat_per.csv",
         ",",
         msw_tolerance_balance,
@@ -527,13 +525,20 @@ def add_continue_to_mfsim_nam(mfsim_path: Path) -> None:
     """
     content = mfsim_path.read_text()
     lines = content.splitlines(keepends=True)
+    normalized_lines = [line.strip().upper() for line in lines]
 
-    begin_idx = [line.strip().upper() for line in lines].index("BEGIN OPTIONS")
-    end_idx = [line.strip().upper() for line in lines].index("END OPTIONS", begin_idx)
-    block = [line.strip().upper() for line in lines[begin_idx + 1 : end_idx]]
+    if "BEGIN OPTIONS" in normalized_lines:
+        begin_idx = normalized_lines.index("BEGIN OPTIONS")
+        try:
+            end_idx = normalized_lines.index("END OPTIONS", begin_idx)
+        except ValueError:
+            end_idx = len(lines)
+        block = normalized_lines[begin_idx + 1 : end_idx]
 
-    if "CONTINUE" not in block:
-        lines.insert(begin_idx + 1, "  CONTINUE\n")
+        if "CONTINUE" not in block:
+            lines.insert(begin_idx + 1, "  CONTINUE\n")
+    else:
+        lines[0:0] = ["BEGIN OPTIONS\n", "  CONTINUE\n", "END OPTIONS\n"]
 
     mfsim_path.write_text("".join(lines))
 
